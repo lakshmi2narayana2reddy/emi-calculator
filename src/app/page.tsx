@@ -122,6 +122,40 @@ const resolveLumpSumMonthIndex = (
   return diff + 1;
 };
 
+const calculateInflatedExtrasTotal = (
+  monthlyBase: number,
+  months: number,
+  annualRate: number
+): number => {
+  if (!Number.isFinite(monthlyBase) || monthlyBase <= 0) {
+    return 0;
+  }
+
+  if (!Number.isFinite(months) || months <= 0) {
+    return 0;
+  }
+
+  if (!Number.isFinite(annualRate) || annualRate <= 0) {
+    return monthlyBase * months;
+  }
+
+  const safeMonths = Math.floor(months);
+  const fullYears = Math.floor(safeMonths / 12);
+  const remainingMonths = safeMonths % 12;
+  let total = 0;
+
+  for (let year = 0; year < fullYears; year += 1) {
+    total += monthlyBase * 12 * Math.pow(1 + annualRate, year);
+  }
+
+  if (remainingMonths > 0) {
+    total +=
+      monthlyBase * remainingMonths * Math.pow(1 + annualRate, fullYears);
+  }
+
+  return total;
+};
+
 export default function Home() {
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [startMonth, setStartMonth] = useState(initialStartMonth);
@@ -138,6 +172,10 @@ export default function Home() {
   const [tenureUnit, setTenureUnit] = useState<TenureUnit>("years");
   const [tenureInput, setTenureInput] = useState(20);
   const [prepaymentEnabled, setPrepaymentEnabled] = useState(false);
+  const [propertyTax, setPropertyTax] = useState(0);
+  const [homeInsurance, setHomeInsurance] = useState(0);
+  const [hoaFees, setHoaFees] = useState(0);
+  const [annualInflationRate, setAnnualInflationRate] = useState(0);
   const [lumpSumWarning, setLumpSumWarning] = useState<string | null>(null);
   const [prepayments, setPrepayments] = useState<PrepaymentInputs>({
     extraMonthly: 0,
@@ -248,6 +286,21 @@ export default function Home() {
     0,
     standard.tenureMonths - accelerated.tenureMonths
   );
+  const monthlyExtras = Math.max(0, propertyTax + homeInsurance + hoaFees);
+  const totalMonthlyOutflow = currentScenario.emi + monthlyExtras;
+  const inflationRate = Math.max(0, annualInflationRate) / 100;
+  const standardExtrasTotal = calculateInflatedExtrasTotal(
+    monthlyExtras,
+    standard.tenureMonths,
+    inflationRate
+  );
+  const acceleratedExtrasTotal = calculateInflatedExtrasTotal(
+    monthlyExtras,
+    accelerated.tenureMonths,
+    inflationRate
+  );
+  const standardAllInTotal = standard.totalPaid + standardExtrasTotal;
+  const acceleratedAllInTotal = accelerated.totalPaid + acceleratedExtrasTotal;
 
   const handleStartMonthChange = (value: string) => {
     setStartMonth(value);
@@ -701,7 +754,7 @@ export default function Home() {
                 tone="primary"
               />
               <MetricCard
-                title="Total Principal Paid"
+                title="Total Principal Amount"
                 value={formatCurrency(currentScenario.totalPrincipal)}
                 subtitle={
                   prepaymentActive
@@ -711,7 +764,7 @@ export default function Home() {
                 icon={<Coins className="h-5 w-5" />}
               />
               <MetricCard
-                title="Total Interest Paid"
+                title="Total Interest Amount"
                 value={formatCurrency(currentScenario.totalInterest)}
                 subtitle={
                   prepaymentActive
@@ -721,13 +774,13 @@ export default function Home() {
                 icon={<BarChart3 className="h-5 w-5" />}
               />
               <MetricCard
-                title="Total Amount Paid"
+                title="Total Amount"
                 value={formatCurrency(currentScenario.totalPaid)}
                 subtitle="Principal + Interest."
                 icon={<Landmark className="h-5 w-5" />}
               />
               <MetricCard
-                title="Total Interest Saved"
+                title="Total Interest Saves"
                 value={formatCurrency(interestSaved)}
                 subtitle={
                   prepaymentActive
@@ -737,7 +790,7 @@ export default function Home() {
                 tone={prepaymentActive ? "success" : "muted"}
               />
               <MetricCard
-                title="Tenure Reduced By"
+                title="Tenure Reduces By"
                 value={formatTenure(tenureReduced)}
                 subtitle={
                   prepaymentActive
@@ -770,6 +823,114 @@ export default function Home() {
             startMonth={startMonth}
             prepayments={prepayments}
           />
+        </section>
+
+        <section className="space-y-6">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <Coins className="h-5 w-5 text-emerald-600" />
+            Ownership Add-ons
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+            <div className="space-y-5 rounded-3xl border border-slate-200/70 bg-white/80 p-6 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Monthly add-ons (optional)
+                </p>
+                <p className="text-xs text-slate-500">
+                  These are added to your EMI to estimate total monthly outflow.
+                </p>
+              </div>
+              <InputSlider
+                label="Property Tax (Monthly)"
+                value={propertyTax}
+                onChange={setPropertyTax}
+                step={100}
+                prefix={currencySymbol}
+                helper={formatCurrency(propertyTax)}
+              />
+              <InputSlider
+                label="Home Insurance (Monthly)"
+                value={homeInsurance}
+                onChange={setHomeInsurance}
+                step={100}
+                prefix={currencySymbol}
+                helper={formatCurrency(homeInsurance)}
+              />
+              <InputSlider
+                label="HOA Fees (Monthly)"
+                value={hoaFees}
+                onChange={setHoaFees}
+                step={100}
+                prefix={currencySymbol}
+                helper={formatCurrency(hoaFees)}
+              />
+              <InputSlider
+                label="Annual Inflation (Optional)"
+                value={annualInflationRate}
+                onChange={setAnnualInflationRate}
+                step={0.1}
+                suffix="%"
+                helper={`${formatNumber(annualInflationRate, 2)}% yearly`}
+              />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <MetricCard
+                title="Total Monthly Outflow"
+                value={formatCurrency(totalMonthlyOutflow)}
+                subtitle="EMI + tax + insurance + HOA."
+                icon={<Calculator className="h-5 w-5" />}
+                tone="primary"
+              />
+              <MetricCard
+                title="Monthly Add-ons"
+                value={formatCurrency(monthlyExtras)}
+                subtitle="Starting tax + insurance + HOA."
+                icon={<Coins className="h-5 w-5" />}
+              />
+              <MetricCard
+                title="Add-ons Total (Tenure)"
+                value={formatCurrency(standardExtrasTotal)}
+                subtitle="Inflation-adjusted estimate."
+                icon={<Coins className="h-5 w-5" />}
+              />
+              <MetricCard
+                title="Standard Total Amount"
+                value={formatCurrency(standardAllInTotal)}
+                subtitle="Principal + interest + add-ons."
+                icon={<Landmark className="h-5 w-5" />}
+              />
+              <MetricCard
+                title="Standard Total Interest"
+                value={formatCurrency(standard.totalInterest)}
+                subtitle="Interest over full tenure."
+                icon={<BarChart3 className="h-5 w-5" />}
+              />
+              <MetricCard
+                title={
+                  prepaymentActive
+                    ? "With Prepayments Total Amount"
+                    : "Amortization Total Amount"
+                }
+                value={formatCurrency(acceleratedAllInTotal)}
+                subtitle="Principal + interest + add-ons."
+                icon={<Landmark className="h-5 w-5" />}
+                tone={prepaymentActive ? "success" : "default"}
+              />
+              <MetricCard
+                title={
+                  prepaymentActive
+                    ? "With Prepayments Total Interest"
+                    : "Amortization Total Interest"
+                }
+                value={formatCurrency(accelerated.totalInterest)}
+                subtitle="Interest after prepayments."
+                icon={<TrendingDown className="h-5 w-5" />}
+                tone={prepaymentActive ? "success" : "default"}
+              />
+            </div>
+          </div>
         </section>
       </div>
     </div>

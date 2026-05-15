@@ -21,6 +21,7 @@ import { formatMoney, formatNumber, type CurrencyCode } from "@/lib/format";
 import type { LoanScenario } from "@/lib/loanMath";
 
 const pieColors = ["#2563eb", "#f97316"];
+const initialChartSize = { width: 1, height: 1 };
 
 type ChartsPanelProps = {
   standard: LoanScenario;
@@ -116,7 +117,13 @@ export default function ChartsPanel({
         <div className="grid gap-4">
           <div className="h-40">
             {isReady ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minHeight={1}
+                minWidth={1}
+                initialDimension={initialChartSize}
+              >
                 <BarChart data={interestComparison} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis type="number" hide />
@@ -142,7 +149,13 @@ export default function ChartsPanel({
           </div>
           <div className="h-40">
             {isReady ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minHeight={1}
+                minWidth={1}
+                initialDimension={initialChartSize}
+              >
                 <BarChart data={tenureComparison} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis type="number" hide />
@@ -180,7 +193,13 @@ export default function ChartsPanel({
         </div>
         <div className="h-72">
           {isReady ? (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              minHeight={1}
+              minWidth={1}
+              initialDimension={initialChartSize}
+            >
               <LineChart data={balanceSeries} margin={{ left: 12, right: 12 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis
@@ -299,7 +318,13 @@ function BreakdownBlock({ title, items, currency }: BreakdownBlockProps) {
           ))}
         </div>
         <div className="h-44 pb-6">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            minHeight={1}
+            minWidth={1}
+            initialDimension={initialChartSize}
+          >
             <PieChart>
               <Pie
                 data={items}
